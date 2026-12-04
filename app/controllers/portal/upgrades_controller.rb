@@ -29,8 +29,9 @@ class Portal::UpgradesController < Portal::BaseController
     # The client picks WHICH of its own upgrades (a 1-seat license has two targets), but
     # upgrade_checkout only accepts a price from the license's own upgrade_options.
     if license
-      redirect_to license.upgrade_checkout(price_id: params[:price_id], **attribution).url,
-        allow_other_host: true, status: :see_other
+      checkout = license.upgrade_checkout(price_id: params[:price_id], **attribution)
+      license.product.remember_visit(checkout, Plausible::Visit.from(request))
+      redirect_to checkout.url, allow_other_host: true, status: :see_other
     else
       redirect_to new_portal_upgrade_path(license_key: params[:license_key], product: params[:product].presence),
         alert: "We couldn't find that license key."

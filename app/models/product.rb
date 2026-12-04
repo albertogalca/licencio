@@ -37,7 +37,6 @@ class Product < ApplicationRecord
   encrypts :eddsa_private_key
   encrypts :stripe_secret_key
   encrypts :stripe_webhook_secret
-  encrypts :ga4_api_secret
   # Deterministic, unlike its four siblings: this one is a lookup key
   # (Api::BaseController finds the product by it) and carries a unique index, both of which
   # need the same plaintext to always produce the same ciphertext.
@@ -65,6 +64,9 @@ class Product < ApplicationRecord
     message: "must be a hex color, like #2563eb" }, allow_blank: true
   validates :logo_url, :gift_card_url, format: { with: HTTP_URL,
     message: "must start with http:// or https://" }, allow_blank: true
+  # Becomes the host of the page URL each sale is reported under.
+  validates :plausible_domain, format: { with: /\A[a-z0-9-]+(\.[a-z0-9-]+)+\z/,
+    message: "must be a bare domain, like example.com" }, allow_blank: true
   # A Stripe-selling product must carry its full credential set, so it can't validate yet
   # blow up at checkout/webhook. Blank secrets on edit are dropped by the controller, so an
   # already-configured product keeps its stored keys.
@@ -83,15 +85,20 @@ class Product < ApplicationRecord
     loops_api_key.presence || ENV["LOOPS_API_KEY_DEFAULT"]
   end
 
-  def reports_purchases? = ga4_measurement_id.present? && ga4_api_secret.present?
+  # The checkout metadata that says what a sale was. Anything else is a purchase.
+  SALE_KINDS = { "gift" => "gift", "renew_license_key" => "renewal", "upgrade_license_key" => "upgrade" }.freeze
 
-  # Only a sale whose buy link carried a GA4 visit: a visitor who refused analytics, or never had
-  # it, left nothing to report the sale under.
+  def reports_purchases? = plausible_domain.present?
+
+  # The buy click's visit waits beside the checkout session it started, until the sale is reported.
+  def remember_visit(checkout_session, visit)
+    visit.remember(checkout_session.id) if reports_purchases?
+  end
+
   def report_purchase_later(session)
-    return unless reports_purchases? && GoogleAnalytics::Visitor.parse(session.client_reference_id)
-    PurchaseAnalyticsJob.perform_later(self, reference: session.client_reference_id,
-      transaction_id: session.id, amount: session.amount_total, currency: session.currency,
-      item: session.metadata["price_id"].presence || slug)
+    return unless reports_purchases?
+    PurchaseAnalyticsJob.perform_later(self, checkout_session_id: session.id, amount: session.amount_total,
+      currency: session.currency, item: session.metadata["price_id"].presence || slug, kind: sale_kind(session))
   end
 
   # Per-product theming for the customer-facing portal, emitted inline on <html> so it
@@ -337,8 +344,15 @@ class Product < ApplicationRecord
       text: { maximum_length: Gift::TEXT_LIMITS[:note] } }
   ].freeze
 
+  # Affiliate platforms credit a sale by reading their own key off the completed session's
+  # metadata. The storefront forwards each one as a param of the same name, and it goes into the
+  # metadata untouched. Supporting another platform is one more name here.
+  REFERRAL_KEYS = %i[affonso_referral op_click op_ref].freeze
+
   def create_checkout_session(price_id:, email:, renew_license_key: nil, upgrade_license_key: nil,
-      client_reference_id: nil, seline_visitor_id: nil, affonso_referral: nil, promo: nil, region: nil, gift: false)
+      client_reference_id: nil, promo: nil, region: nil, gift: false, **referral)
+    unknown = referral.keys - REFERRAL_KEYS
+    raise ArgumentError, "unknown keywords: #{unknown.join(", ")}" if unknown.any?
     # Fail loud rather than hand Stripe a nil redirect (e.g. a product created before
     # the checkout-URL columns existed and never re-saved).
     if checkout_success_url.blank? || checkout_cancel_url.blank?
@@ -424,12 +438,7 @@ class Product < ApplicationRecord
                   update_policy: (lifetime_price?(price) ? "lifetime" : price.metadata["update_policy"].presence),
                   renew_license_key: renew_license_key.presence,
                   upgrade_license_key: upgrade_license_key.presence,
-                  # Seline matches a guest charge to a visit only by this metadata key. Gone when the
-                  # last storefront stops loading Seline.
-                  seline_visitor_id: seline_visitor_id.presence || legacy_seline_id(client_reference_id),
-                  # Affonso attributes commissions by reading exactly this key off the
-                  # completed session; the storefront forwards its cookie as this param.
-                  affonso_referral: affonso_referral.presence,
+                  **referral.transform_values(&:presence),
                   # Read back at fulfilment: the band goes on the license, the country on the
                   # payment, next to the card's country once Stripe reports it.
                   regional_band: price_band(price),
@@ -499,10 +508,8 @@ class Product < ApplicationRecord
   end
 
   private
-    # A buy link with no Seline id of its own carries it as client_reference_id, unless that is a
-    # GA4 visit.
-    def legacy_seline_id(reference)
-      reference.presence unless GoogleAnalytics::Visitor.parse(reference)
+    def sale_kind(session)
+      SALE_KINDS.find { |key, _| session.metadata[key].present? }&.last || "purchase"
     end
 
     def stripe_opts = { api_key: stripe_secret_key }
