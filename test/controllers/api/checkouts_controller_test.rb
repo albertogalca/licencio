@@ -86,27 +86,31 @@ class Api::CheckoutsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to "https://stripe.test/session"
     assert_equal "ph_abc", captured[:client_reference_id]
-    # Seline reads only this metadata key, so the same id has to ride along under it.
-    assert_equal "ph_abc", captured[:metadata][:seline_visitor_id]
   end
 
-  test "a GA4 visit and a Seline visitor each reach their own place" do
-    price = fake_price("price_3", @product.stripe_product_id, { "seats" => "3" })
-    captured = nil
-    checkout = ->(params) do
-      Stripe::Price.stub(:retrieve, price) do
-        Stripe::Checkout::Session.stub(:create, ->(sent, _opts = {}) { captured = sent; fake_session }) do
-          get "/api/checkout", params: { product_slug: @product.slug, price_id: "price_3", **params }, headers: BROWSER
-        end
+  test "the buy click's visit waits for the sale under its checkout session" do
+    @product.update!(plausible_domain: "example.com")
+    with_cache do
+      checkout_with_id("cs_visit") do
+        get "/api/checkout", params: { product_slug: @product.slug, price_id: "price_3" },
+          headers: BROWSER.merge("Referer" => "https://example.com/pricing", "REMOTE_ADDR" => "203.0.113.7")
       end
+
+      assert_redirected_to "https://stripe.test/session"
+      assert_equal Plausible::Visit.new(ip: "203.0.113.7", user_agent: BROWSER["User-Agent"],
+        referrer: "https://example.com/pricing"), Plausible::Visit.recall("cs_visit")
     end
+  end
 
-    checkout.(client_reference_id: "12.34.56", seline_visitor_id: "sln_1")
-    assert_equal "12.34.56", captured[:client_reference_id]
-    assert_equal "sln_1", captured[:metadata][:seline_visitor_id]
+  test "a product that reports no sales keeps no visit" do
+    with_cache do
+      checkout_with_id("cs_visit") do
+        get "/api/checkout", params: { product_slug: @product.slug, price_id: "price_3" }, headers: BROWSER
+      end
 
-    checkout.(client_reference_id: "12.34.56")
-    assert_not captured[:metadata].key?(:seline_visitor_id), "a GA4 visit is not a Seline id"
+      assert_redirected_to "https://stripe.test/session"
+      assert_nil Plausible::Visit.recall("cs_visit")
+    end
   end
 
   test "forwards each affiliate platform's referral key into the session metadata" do
@@ -357,7 +361,14 @@ class Api::CheckoutsControllerTest < ActionDispatch::IntegrationTest
       Struct.new(:id, :product, :metadata).new(id, product, metadata)
     end
 
-    def fake_session
-      Struct.new(:url).new("https://stripe.test/session")
+    def fake_session(id: "cs_test")
+      Struct.new(:id, :url).new(id, "https://stripe.test/session")
+    end
+
+    def checkout_with_id(id, &)
+      price = fake_price("price_3", @product.stripe_product_id, { "seats" => "3" })
+      Stripe::Price.stub(:retrieve, price) do
+        Stripe::Checkout::Session.stub(:create, ->(*) { fake_session(id:) }, &)
+      end
     end
 end

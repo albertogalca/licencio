@@ -1,10 +1,11 @@
-# Reports a sale to the product's GA4 property. Its own job so a GA4 outage never holds up
-# fulfillment. Retries reuse the transaction id, which GA4 asks for to avoid counting a sale twice.
+# Reports a sale to the product's Plausible site. Its own job so a Plausible outage never holds up
+# fulfillment. The visit is forgotten once Plausible has answered, so a run after that sends nothing.
 class PurchaseAnalyticsJob < ApplicationJob
-  def perform(product, reference:, transaction_id:, amount:, currency:, item:)
-    visitor = GoogleAnalytics::Visitor.parse(reference)
-    return unless visitor && product.reports_purchases?
-    GoogleAnalytics.send_purchase(measurement_id: product.ga4_measurement_id,
-      api_secret: product.ga4_api_secret, visitor:, transaction_id:, amount:, currency:, item:)
+  def perform(product, checkout_session_id:, amount:, currency:, item:, kind:)
+    visit = Plausible::Visit.recall(checkout_session_id)
+    # Sent from this server's own address, a sale would count as a visitor who never existed.
+    return unless visit && product.reports_purchases?
+    Plausible.send_purchase(domain: product.plausible_domain, visit:, amount:, currency:, item:, kind:)
+    Plausible::Visit.forget(checkout_session_id)
   end
 end

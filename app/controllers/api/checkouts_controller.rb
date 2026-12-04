@@ -67,16 +67,18 @@ class Api::CheckoutsController < Api::PublicController
     end
 
     def checkout_session
-      Product.find_by!(slug: params[:product_slug]).create_checkout_session(
+      product = Product.find_by!(slug: params[:product_slug])
+      checkout = product.create_checkout_session(
         price_id: params.require(:price_id), email: params[:email],
         renew_license_key: params[:renew_license_key],
         upgrade_license_key: params[:upgrade_license_key],
         client_reference_id: params[:client_reference_id],
-        seline_visitor_id: params[:seline_visitor_id],
         **Product::REFERRAL_KEYS.index_with { |key| params[key] },
         promo: params[:promo],
         gift: params[:gift] == "1",
         # The site's signed visitor country. Anything wrong with it is full price.
         region: params[:region])
+      product.remember_visit(checkout, Plausible::Visit.from(request))
+      checkout
     end
 end
