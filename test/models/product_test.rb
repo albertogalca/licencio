@@ -69,6 +69,13 @@ class ProductTest < ActiveSupport::TestCase
     end
   end
 
+  test "create_checkout_session refuses a referral key it does not know" do
+    error = assert_raises(ArgumentError) do
+      Product.new.create_checkout_session(price_id: "price_x", email: "a@b.com", afonso_referral: "typo")
+    end
+    assert_match "afonso_referral", error.message
+  end
+
   test "a Stripe product id requires its secrets, checkout URLs, and a Loops template" do
     product = products(:cozy) # no stripe_product_id → creds optional
     assert product.valid?

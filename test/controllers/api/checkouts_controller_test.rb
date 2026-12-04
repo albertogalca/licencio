@@ -113,17 +113,31 @@ class Api::CheckoutsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "forwards affonso_referral into the session metadata" do
+  test "forwards each affiliate platform's referral key into the session metadata" do
     price = fake_price("price_3", @product.stripe_product_id, { "seats" => "3" })
     captured = nil
     Stripe::Price.stub(:retrieve, price) do
       Stripe::Checkout::Session.stub(:create, ->(params, _opts = {}) { captured = params; fake_session }) do
-        get "/api/checkout", params: { product_slug: @product.slug, price_id: "price_3", affonso_referral: "aff_123" }, headers: BROWSER
+        get "/api/checkout", params: { product_slug: @product.slug, price_id: "price_3", affonso_referral: "aff_123",
+          op_click: "clk_abc", op_ref: "maya", stray: "x" }, headers: BROWSER
       end
     end
     assert_redirected_to "https://stripe.test/session"
-    # Affonso attributes the commission by reading exactly this metadata key.
     assert_equal "aff_123", captured[:metadata][:affonso_referral]
+    assert_equal "clk_abc", captured[:metadata][:op_click]
+    assert_equal "maya", captured[:metadata][:op_ref]
+    assert_not captured[:metadata].key?(:stray), "only the listed referral keys reach Stripe"
+  end
+
+  test "a referral key the link leaves out is not sent as an empty value" do
+    price = fake_price("price_3", @product.stripe_product_id, { "seats" => "3" })
+    captured = nil
+    Stripe::Price.stub(:retrieve, price) do
+      Stripe::Checkout::Session.stub(:create, ->(params, _opts = {}) { captured = params; fake_session }) do
+        get "/api/checkout", params: { product_slug: @product.slug, price_id: "price_3", op_click: "" }, headers: BROWSER
+      end
+    end
+    assert_empty captured[:metadata].slice(*Product::REFERRAL_KEYS)
   end
 
   test "a promo code from the link is applied up front, in place of the coupon field" do

@@ -73,7 +73,7 @@ class Api::CheckoutsController < Api::PublicController
         renew_license_key: params[:renew_license_key],
         upgrade_license_key: params[:upgrade_license_key],
         client_reference_id: params[:client_reference_id],
-        affonso_referral: params[:affonso_referral],
+        **Product::REFERRAL_KEYS.index_with { |key| params[key] },
         promo: params[:promo],
         gift: params[:gift] == "1",
         # The site's signed visitor country. Anything wrong with it is full price.
