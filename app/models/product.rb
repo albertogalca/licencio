@@ -337,8 +337,15 @@ class Product < ApplicationRecord
       text: { maximum_length: Gift::TEXT_LIMITS[:note] } }
   ].freeze
 
+  # Affiliate platforms credit a sale by reading their own key off the completed session's
+  # metadata. The storefront forwards each one as a param of the same name, and it goes into the
+  # metadata untouched. Supporting another platform is one more name here.
+  REFERRAL_KEYS = %i[affonso_referral op_click op_ref].freeze
+
   def create_checkout_session(price_id:, email:, renew_license_key: nil, upgrade_license_key: nil,
-      client_reference_id: nil, seline_visitor_id: nil, affonso_referral: nil, promo: nil, region: nil, gift: false)
+      client_reference_id: nil, seline_visitor_id: nil, promo: nil, region: nil, gift: false, **referral)
+    unknown = referral.keys - REFERRAL_KEYS
+    raise ArgumentError, "unknown keywords: #{unknown.join(", ")}" if unknown.any?
     # Fail loud rather than hand Stripe a nil redirect (e.g. a product created before
     # the checkout-URL columns existed and never re-saved).
     if checkout_success_url.blank? || checkout_cancel_url.blank?
@@ -427,9 +434,7 @@ class Product < ApplicationRecord
                   # Seline matches a guest charge to a visit only by this metadata key. Gone when the
                   # last storefront stops loading Seline.
                   seline_visitor_id: seline_visitor_id.presence || legacy_seline_id(client_reference_id),
-                  # Affonso attributes commissions by reading exactly this key off the
-                  # completed session; the storefront forwards its cookie as this param.
-                  affonso_referral: affonso_referral.presence,
+                  **referral.transform_values(&:presence),
                   # Read back at fulfilment: the band goes on the license, the country on the
                   # payment, next to the card's country once Stripe reports it.
                   regional_band: price_band(price),
