@@ -259,7 +259,16 @@ Optional fields, in the query string or the body:
 | `email` | prefills the email on Checkout |
 | `renew_license_key` | renews that license instead of issuing a new one |
 | `promo` | a Stripe promotion code to apply |
-| `client_reference_id` | passed through to the Stripe session. As `<GA4 client id>.<GA4 session id>` it also reports the sale to Google Analytics (set the product's GA4 measurement ID and API secret) |
+| `client_reference_id` | passed through to the Stripe session |
+
+To count sales in [Plausible](https://plausible.io), set the Product's Plausible site domain
+and, for a self-hosted Plausible, `PLAUSIBLE_URL`. Each paid checkout then sends a `Purchase`
+event with `amount`, `currency`, `item` (the price id) and `kind` (`purchase`, `renewal`,
+`upgrade` or `gift`). It is sent with the buyer's IP address and user agent from the buy click,
+so Plausible counts it in the buyer's visit. Those two wait in the Rails cache for at most a
+day and are deleted once the event is sent. They are never stored with the sale or sent to
+Stripe. Plausible joins the event to the visit only if the visitor's last event on the site was
+in the past 30 minutes, so have the site send an event when the buy button is clicked.
 
 The price must belong to the Product's Stripe product, or you get a `404`. Checkout shows a
 coupon field.

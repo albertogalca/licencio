@@ -1,9 +1,38 @@
 require "test_helper"
 
 class ProductTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   test "fixtures are valid" do
     assert products(:cozy).valid?
     assert products(:picmal).valid?
+  end
+
+  test "a Plausible domain is a bare domain" do
+    product = Product.find_by!(update_policy: "time_limited")
+    [ "example.com", "shop.example.co.uk" ].each do |domain|
+      product.plausible_domain = domain
+      assert product.valid?, domain
+    end
+    [ "https://example.com", "example.com/", "localhost", "exa mple.com" ].each do |domain|
+      product.plausible_domain = domain
+      assert_not product.valid?, domain
+    end
+  end
+
+  test "a sale is reported as what its checkout says it was" do
+    product = Product.find_by!(update_policy: "time_limited")
+    product.update!(plausible_domain: "example.com")
+    session = Struct.new(:id, :amount_total, :currency, :metadata)
+    {
+      {} => "purchase",
+      { "renew_license_key" => "KEY" } => "renewal",
+      { "upgrade_license_key" => "KEY" } => "upgrade",
+      { "gift" => "1" } => "gift"
+    }.each do |metadata, kind|
+      product.report_purchase_later(session.new("cs_1", 3900, "usd", { "price_id" => "price_1", **metadata }))
+      assert_equal kind, enqueued_jobs.last[:args].last["kind"], metadata.inspect
+    end
   end
 
   test "customer_count counts distinct buyers, ignoring unclaimed licenses" do

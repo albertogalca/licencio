@@ -27,5 +27,13 @@ module ActiveSupport
 
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
+
+    # The test environment caches nothing. A test that reads back what the app cached runs in a real store.
+    def with_cache
+      original, Rails.cache = Rails.cache, ActiveSupport::Cache::MemoryStore.new
+      yield
+    ensure
+      Rails.cache = original
+    end
   end
 end

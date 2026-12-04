@@ -104,9 +104,8 @@ class License < ApplicationRecord
   # minting a second one. An unclaimed (imported) license has no email and gets claimed by
   # whoever pays — fulfill! already allows exactly that.
   #
-  # The attribution params ride along the same way they do on /api/checkout. Without them a
-  # renewal reached Stripe with no client_reference_id, so no sale could be matched to a visit
-  # and every renewal landed in the revenue chart as unattributed.
+  # The attribution params ride along the same way they do on /api/checkout, so a referral
+  # earns its commission on a renewal too.
   def renewal_checkout(kind: nil, **attribution)
     kind = (kind.presence || :annual).to_sym
     raise ActiveRecord::RecordNotFound unless renewal_options.include?(kind)
