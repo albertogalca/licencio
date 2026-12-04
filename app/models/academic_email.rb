@@ -11,8 +11,9 @@
 module AcademicEmail
   # The country code is capped at two letters on purpose: {2,3} would also swallow
   # edu.com and ac.net. `ac` always needs one: a bare .ac is Ascension Island's open TLD,
-  # where anyone can buy a domain and collect the code.
-  PATTERN = /\.(edu(\.[a-z]{2})?|ac\.[a-z]{2})\z/
+  # where anyone can buy a domain and collect the code. `nrw.schule` is the NRW state school
+  # network: the state hands out its subdomains, unlike `.schule` itself, an open TLD.
+  PATTERN = /\.(edu(\.[a-z]{2})?|ac\.[a-z]{2}|nrw\.schule)\z/
 
   def self.match?(email)
     parts = email.to_s.strip.downcase.split("@", -1)

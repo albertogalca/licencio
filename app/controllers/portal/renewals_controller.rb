@@ -23,8 +23,9 @@ class Portal::RenewalsController < Portal::BaseController
     if license
       # `kind` names one of the license's own options; renewal_checkout refuses anything else,
       # and a form that never posted one still means "another year" as it always did.
-      redirect_to license.renewal_checkout(kind: params[:kind], **attribution).url,
-        allow_other_host: true, status: :see_other
+      checkout = license.renewal_checkout(kind: params[:kind], **attribution)
+      license.product.remember_visit(checkout, Plausible::Visit.from(request))
+      redirect_to checkout.url, allow_other_host: true, status: :see_other
     else
       redirect_to new_portal_renewal_path(license_key: params[:license_key]),
         alert: "We couldn't find that license key."
