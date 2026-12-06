@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+  <%= render "layouts/admin_head" %>
+
+  <%# Signing in is a page of its own, with no sidebar whoever is already signed in. %>
+  <body class="bg-white text-zinc-950 antialiased lg:bg-zinc-100">
+    <main class="flex min-h-dvh flex-col p-2">
+      <div class="flex grow items-center justify-center p-6 lg:rounded-lg lg:bg-white lg:p-10 lg:shadow-xs lg:ring-1 lg:ring-zinc-950/5">
+        <%= yield %>
+      </div>
+    </main>
+    <%= render Ui::FlashComponent.new(flash) %>
+  </body>
+</html>

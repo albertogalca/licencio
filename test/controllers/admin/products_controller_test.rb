@@ -2,7 +2,7 @@ require "test_helper"
 
 class Admin::ProductsControllerTest < ActionDispatch::IntegrationTest
   test "requires admin sign-in" do
-    get admin_products_path
+    get new_admin_product_path
     assert_redirected_to new_admin_session_path
   end
 

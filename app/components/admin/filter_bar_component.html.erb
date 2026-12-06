@@ -1,0 +1,13 @@
+<%= form_with url: @url, method: :get, role: "search", class: "mb-4 flex flex-wrap items-center gap-2" do |form| %>
+  <div class="relative min-w-64 flex-1">
+    <%= render Ui::IconComponent.new(:search, class: "pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400") %>
+    <%= form.search_field :q, value: @params[:q], placeholder: @placeholder, autocomplete: "off",
+          aria: { label: "Search" }, class: "field-input pl-9" %>
+  </div>
+  <% @facets.each do |facet| %>
+    <%= form.select facet.name, facet.choices, { include_blank: facet.blank, selected: @params[facet.name] },
+          aria: { label: facet.blank }, class: "field-select w-auto", data: { controller: "auto-submit", action: "auto-submit#submit" } %>
+  <% end %>
+  <%= form.submit "Search", class: "btn-primary" %>
+  <% if active? %><%= link_to "Clear", @url, class: "link-muted px-1 text-body" %><% end %>
+<% end %>

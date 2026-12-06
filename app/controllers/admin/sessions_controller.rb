@@ -1,4 +1,5 @@
 class Admin::SessionsController < Admin::BaseController
+  layout "admin_auth"
   skip_before_action :require_admin
 
   rate_limit to: 10, within: 3.minutes, only: :create, name: "admin-login-ip",

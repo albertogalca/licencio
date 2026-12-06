@@ -1,10 +1,6 @@
 class Admin::ProductsController < Admin::BaseController
   before_action :set_product, only: [ :edit, :update ]
 
-  def index
-    @products = paginate(Product.order(:name))
-  end
-
   def new
     @product = Product.new(max_activations_default: 3, update_policy: "lifetime")
   end

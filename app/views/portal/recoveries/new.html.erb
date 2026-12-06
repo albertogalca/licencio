@@ -1,34 +1,16 @@
 <% content_for :title, "Recover your licenses — Licencio" %>
 <% content_for :centered, "1" %>
 
-<div class="w-full max-w-sm">
-  <h1 class="mb-2 text-center text-display text-balance font-bold tracking-tight">
-    Recover your <%= @product&.name || "license" %><%= " license" if @product %>
-  </h1>
-  <p class="mx-auto mb-6 max-w-sm text-balance text-center text-lead text-gray-600">
-    Enter your email and we'll send you a sign-in link along with your license keys.
-  </p>
-
-  <div class="card p-6">
-    <%= form_with url: portal_recoveries_path, method: :post, class: "space-y-4" do |form| %>
-      <% if @product_slug.present? %>
-        <%= form.hidden_field :product, value: @product_slug %>
-      <% else %>
-        <div>
-          <%= form.label :product, "Product", class: "field-label" %>
-          <%= form.text_field :product, value: @product_slug,
-                placeholder: "e.g. Cozy",
-                class: "field-input" %>
-          <p class="field-hint">The product you bought.</p>
-        </div>
-      <% end %>
-      <div>
-        <%= form.label :email, "Email", class: "field-label" %>
-        <%= form.email_field :email, required: true, autofocus: true,
-              placeholder: "you@example.com",
-              class: "field-input" %>
-      </div>
-      <%= form.submit "Send sign-in link", class: "btn-primary w-full" %>
+<%= render Ui::FormPanelComponent.new(
+      title: "Recover your #{@product&.name || "license"}#{" license" if @product}",
+      subtitle: "Enter your email and we'll send you a sign-in link along with your license keys.") do %>
+  <%= form_with url: portal_recoveries_path, method: :post, class: "space-y-4" do |form| %>
+    <% if @product_slug.present? %>
+      <%= form.hidden_field :product, value: @product_slug %>
+    <% else %>
+      <%= form.field :product, label: "Product", value: @product_slug, placeholder: "e.g. My App", hint: "The product you bought." %>
     <% end %>
-  </div>
-</div>
+    <%= form.field :email, as: :email_field, label: "Email", required: true, autofocus: true, placeholder: "you@example.com" %>
+    <%= form.submit "Send sign-in link", class: "btn-primary w-full" %>
+  <% end %>
+<% end %>

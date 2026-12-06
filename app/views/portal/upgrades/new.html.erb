@@ -15,25 +15,25 @@
     <fieldset class="space-y-2">
       <legend class="field-label">Upgrade to</legend>
       <% @options.each_with_index do |option, i| %>
-        <label class="flex cursor-pointer items-center justify-between rounded-md border border-gray-200 px-3 py-2 text-body has-[:checked]:border-accent-600 has-[:checked]:ring-1 has-[:checked]:ring-accent-600">
+        <label class="choice">
           <span class="flex items-center gap-2">
             <%= radio_button_tag :price_id, option.price_id, i.zero? %>
-            <%= option.seats %> devices <span class="text-gray-500">(+<%= option.seats - @license.max_activations %>)</span>
+            <%= option.seats %> devices <span class="text-zinc-500">(+<%= option.seats - @license.max_activations %>)</span>
           </span>
-          <span class="font-medium text-gray-700"><%= money_cents(option.amount_cents, option.currency) %></span>
+          <span class="font-medium text-zinc-700"><%= money_cents(option.amount_cents, option.currency) %></span>
         </label>
       <% end %>
     </fieldset>
   <%# An active license with no options is usually fine, not stuck. Say which it is, so
       nobody is sent to email support over a license that is already as large as it gets. %>
   <% elsif @license&.unlimited_seats? %>
-    <p class="text-body text-gray-500">This license already covers unlimited devices, so there's nothing to add.</p>
+    <p class="text-body text-zinc-500">This license already covers unlimited devices, so there's nothing to add.</p>
   <% elsif @license&.top_tier? %>
-    <p class="text-body text-gray-500">
+    <p class="text-body text-zinc-500">
       This license is already the largest size, covering <%= pluralize(@license.max_activations, "device") %>.
     </p>
   <% elsif @license %>
-    <p class="text-body text-gray-500">
+    <p class="text-body text-zinc-500">
       There's no self-serve upgrade for this license — email support and we'll sort it out.
     </p>
   <% elsif params[:license_key].present? %>

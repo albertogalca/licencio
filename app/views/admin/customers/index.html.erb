@@ -1,49 +1,26 @@
-<% content_for :title, "Customers — Licencio" %>
+<%= render Admin::PageHeaderComponent.new(title: "Customers", description: "Everyone who has bought or redeemed a license.") %>
 
-<h1 class="mb-8 text-title font-bold tracking-tight">Customers</h1>
-
-<%= form_with url: admin_customers_path, method: :get, class: "mb-5 flex flex-wrap items-center gap-3" do |form| %>
-  <%= form.text_field :q, value: params[:q], placeholder: "Search email, name…",
-    class: "field-input min-w-64 flex-1" %>
-  <%= form.select :product_id, Product.order(:name).pluck(:name, :id), { include_blank: "All products", selected: params[:product_id] },
-    class: "field-select w-auto", onchange: "this.form.requestSubmit()" %>
-  <%= form.submit "Search", class: "btn-primary" %>
-  <% if params[:q].present? || params[:product_id].present? %>
-    <%= link_to "Clear", admin_customers_path, class: "link-muted px-1" %>
-  <% end %>
-<% end %>
+<% filters = Admin::FilterBarComponent.new(url: admin_customers_path, params:, placeholder: "Search email, name…",
+     facets: [ [ :product_id, Product.order(:name).pluck(:name, :id), "All products" ] ]) %>
+<%= render filters if @customers.any? || filters.active? %>
 
 <% if @customers.any? %>
-  <div class="card overflow-x-auto">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Email</th>
-          <th>Name</th>
-          <th>Licenses</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% @customers.each do |customer| %>
-          <tr>
-            <td class="font-medium">
-              <%= link_to admin_customer_path(customer), class: "flex items-center gap-2.5 hover:text-gray-900" do %>
-                <%= image_tag gravatar_url(customer.email), alt: "", width: 24, height: 24, loading: "lazy", class: "h-6 w-6 rounded-full bg-gray-100 ring-1 ring-gray-200" %>
-                <span class="truncate"><%= customer.email %></span>
-              <% end %>
-            </td>
-            <td class="text-gray-600"><%= customer.name %></td>
-            <td>
-              <span class="badge-gray tabular-nums"><%= customer.licenses.count %></span>
-            </td>
-          </tr>
-        <% end %>
-      </tbody>
-    </table>
-  </div>
-  <%= render "admin/pagination" %>
-<% elsif params[:q].present? || params[:product_id].present? %>
-  <p class="empty-state">No customers match that search.</p>
+  <%= render Ui::TableComponent.new(headers: [ "Email", "Name", [ "Licenses", :num ] ], pagination: @pagination) do %>
+    <% @customers.each do |customer| %>
+      <tr>
+        <td class="font-medium">
+          <%= link_to admin_customer_path(customer), class: "flex items-center gap-2.5 hover:text-accent-700" do %>
+            <%= render Ui::AvatarComponent.new(customer.email) %>
+            <span class="truncate"><%= customer.email %></span>
+          <% end %>
+        </td>
+        <td class="text-zinc-600"><%= customer.name %></td>
+        <td class="cell-num text-zinc-600"><%= customer.licenses.count %></td>
+      </tr>
+    <% end %>
+  <% end %>
+<% elsif filters.active? %>
+  <%= render Ui::EmptyStateComponent.new("No customers match that search.", icon: :search) %>
 <% else %>
-  <p class="empty-state">No customers yet. One is created with the first purchase.</p>
+  <%= render Ui::EmptyStateComponent.new("No customers yet. One is created with the first purchase.", icon: :users) %>
 <% end %>

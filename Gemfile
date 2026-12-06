@@ -67,3 +67,5 @@ group :development do
 end
 
 gem "dotenv-rails", "~> 3.2", groups: [ :development, :test ]
+
+gem "view_component", "~> 4.25"

@@ -1,0 +1,39 @@
+<nav aria-label="Admin" class="flex h-full min-h-0 flex-col">
+  <div class="flex flex-col border-b border-zinc-950/5 p-4">
+    <%= link_to admin_root_path, class: Admin::SidebarComponent::ITEM do %>
+      <span class="flex size-6 items-center justify-center rounded-md bg-zinc-900">
+        <%= image_tag "/icon.svg", alt: "", class: "size-4", aria: { hidden: true } %>
+      </span>
+      Licencio
+    <% end %>
+  </div>
+
+  <div class="flex flex-1 flex-col overflow-y-auto p-4">
+    <% Admin::Navigation::GROUPS.each_with_index do |sections, i| %>
+      <% if i.positive? %><hr class="my-4 border-zinc-950/5 lg:-mx-4"><% end %>
+      <ul class="flex flex-col gap-0.5">
+        <% sections.each do |section| %>
+          <li class="relative">
+            <% if current?(section) %>
+              <span aria-hidden="true" class="absolute inset-y-2 -left-4 w-0.5 rounded-full bg-zinc-950"></span>
+            <% end %>
+            <%= link_to helpers.public_send(section.route), class: Admin::SidebarComponent::ITEM, aria: { current: ("page" if current?(section)) } do %>
+              <%= render Ui::IconComponent.new(section.icon, class: "size-5 shrink-0 #{current?(section) ? "text-zinc-950" : "text-zinc-500"}") %>
+              <%= section.label %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </div>
+
+  <div class="flex items-center gap-2 border-t border-zinc-950/5 p-4">
+    <div class="flex min-w-0 flex-1 items-center gap-3 px-2">
+      <%= render Ui::AvatarComponent.new(@admin.email, size: :md) %>
+      <span class="min-w-0 truncate text-sm/5 font-medium text-zinc-950"><%= @admin.email %></span>
+    </div>
+    <%= button_to admin_session_path, method: :delete, title: "Sign out", aria: { label: "Sign out" }, class: "btn-plain px-2" do %>
+      <%= render Ui::IconComponent.new(:sign_out, class: "size-5 text-zinc-500") %>
+    <% end %>
+  </div>
+</nav>

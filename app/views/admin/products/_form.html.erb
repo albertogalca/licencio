@@ -1,5 +1,5 @@
 <%# Basics and Licensing are what an admin comes back to. Stripe, Email, Branding and Keys
-    are set once at launch and then left alone, so they fold away behind a native <details>
+    are set once at launch and then left alone, so they fold away behind a disclosure
     that says whether they're filled in. A section holding a validation error is forced open —
     otherwise a rejected save hides the field that caused it. %>
 <% sections = {
@@ -14,294 +14,146 @@
 <% filled = ->(key) { sections[key].count { |f| product.public_send(f).present? } } %>
 <% state  = ->(key) { filled.(key).zero? ? "not configured" : "#{filled.(key)} of #{sections[key].size} set" } %>
 <% failed = ->(key) { product.errors.attribute_names.map(&:to_s).intersect?(sections[key]) } %>
+<% secret = { value: nil, autocomplete: "off", as: :password_field } %>
 
 <%= form_with model: product, url: (product.new_record? ? admin_products_path : admin_product_path(product)),
-    method: (product.new_record? ? :post : :patch), class: "space-y-4" do |form| %>
+    method: (product.new_record? ? :post : :patch), class: "space-y-10" do |form| %>
 
-  <%= render "shared/form_errors", record: product %>
+  <%= render Ui::FormErrorsComponent.new(product) %>
 
-  <section class="card space-y-4 p-6">
-    <h2 class="section-title">Basics</h2>
+  <%= render Ui::SectionComponent.new(title: "Basics") do %>
+    <div class="space-y-8">
+      <%= form.field :name %>
+      <%= form.field :download_url, as: :url_field, label: "Download URL", hint: "Optional. If set, shows a download button in the customer portal." %>
 
-    <div>
-      <%= form.label :name, class: "field-label" %>
-      <%= form.text_field :name, class: "field-input" %>
-    </div>
-
-    <div>
-      <%= form.label :download_url, "Download URL", class: "field-label" %>
-      <%= form.url_field :download_url, class: "field-input" %>
-      <p class="field-hint">Optional. If set, shows a download button in the customer portal.</p>
-    </div>
-
-    <% if product.new_record? %>
-      <div><%= form.label :slug, class: "field-label" %><%= form.text_field :slug, class: "field-input" %></div>
-      <div><%= form.label :bundle_identifier, class: "field-label" %><%= form.text_field :bundle_identifier, class: "field-input" %></div>
-      <div>
-        <%= form.label :license_prefix, class: "field-label" %>
-        <%= form.text_field :license_prefix, class: "field-input" %>
-        <p class="field-hint">Baked into issued license keys — cannot be changed later.</p>
-      </div>
-    <% else %>
-      <div>
-        <span class="field-label">Slug / Bundle / Prefix (locked)</span>
-        <p class="font-mono text-meta text-gray-500"><%= product.slug %> · <%= product.bundle_identifier %> · <%= product.license_prefix %></p>
-      </div>
-    <% end %>
-  </section>
-
-  <section class="card space-y-4 p-6">
-    <h2 class="section-title">Licensing</h2>
-
-    <div>
-      <%= form.label :update_policy, class: "field-label" %>
-      <%= form.select :update_policy, Product.update_policies.keys, {}, class: "field-select" %>
-    </div>
-    <div>
-      <%= form.label :current_version, "Current version", class: "field-label" %>
-      <%= form.number_field :current_version, class: "field-input" %>
-      <p class="field-hint">Latest released major version, for versioned policy.</p>
-    </div>
-    <div>
-      <%= form.label :max_activations_default, "Default seats", class: "field-label" %>
-      <%= form.number_field :max_activations_default, class: "field-input" %>
-    </div>
-    <div>
-      <label class="flex items-center gap-2 text-body">
-        <%= form.check_box :issues_unlimited_seats %>
-        Bundle stores may issue unlimited seats
-      </label>
-      <p class="field-hint">Allows <code>?seats=unlimited</code> on the issue endpoint.</p>
-    </div>
-    <div>
-      <%= form.label :update_duration_days, "Update duration (days)", class: "field-label" %>
-      <%= form.number_field :update_duration_days, class: "field-input" %>
-      <p class="field-hint">For time_limited policy.</p>
-    </div>
-    <div>
-      <%= form.label :renewal_stripe_price_id, "Renewal price ID", class: "field-label" %>
-      <%= form.text_field :renewal_stripe_price_id, class: "field-input" %>
-      <p class="field-hint">Optional. A cheaper "another year of updates" Stripe price, charged on renewal instead of what they originally paid. Hidden from the storefront and refused outside a renewal.</p>
-    </div>
-    <div>
-      <%= form.label :lifetime_stripe_price_id, "Lifetime upgrade price ID", class: "field-label" %>
-      <%= form.text_field :lifetime_stripe_price_id, class: "field-input" %>
-      <p class="field-hint">Optional. A Stripe price that moves a time_limited license to the lifetime policy: same key, every future version, no expiry. Offered in the portal whenever it is set, hidden from the storefront, and refused to anyone who doesn't already own the product.</p>
-    </div>
-    <div>
-      <%= form.label :trial_days, class: "field-label" %>
-      <%= form.number_field :trial_days, class: "field-input" %>
-    </div>
-  </section>
-
-  <details class="disclosure" <%= "open" if failed.(:stripe) %>>
-    <summary>
-      <span class="section-title">Stripe</span>
-      <span class="ml-auto text-meta text-gray-500"><%= state.(:stripe) %></span>
-    </summary>
-    <div class="disclosure-body">
-      <div>
-        <%= form.label :stripe_product_id, class: "field-label" %>
-        <%= form.text_field :stripe_product_id, class: "field-input" %>
-        <% if product.persisted? && product.stripe_product_id.present? %>
-          <div class="mt-3 border-t border-gray-100 pt-3 text-body">
-            <p class="mb-1.5 text-meta font-medium text-gray-700">Variants (managed in Stripe)</p>
-            <% begin %>
-              <% variants = product.variants %>
-              <% if variants.any? %>
-                <ul class="space-y-1 text-gray-600">
-                  <% variants.each do |v| %>
-                    <li>
-                      <%= v.name.presence || "(no nickname)" %> ·
-                      <%= v.seats || "∞" %> seat<%= "s" unless v.seats == 1 %> ·
-                      $<%= "%.2f" % (v.amount_cents.to_i / 100.0) %>
-                      <span class="font-mono text-meta text-gray-600"><%= v.price_id %></span>
-                    </li>
-                  <% end %>
-                </ul>
-                <% if variants.any? { |v| v.seats.nil? } %>
-                  <p class="mt-2 flex items-start gap-1.5 text-body text-amber-700">
-                    <span aria-hidden="true">⚠</span>
-                    <span>A “∞” price issues <strong>uncapped</strong> licenses (unlimited devices). Set a <code class="rounded-md bg-amber-50 px-1">seats</code> metadata value on the Stripe price to cap it.</span>
-                  </p>
-                <% end %>
-              <% else %>
-                <p class="text-gray-600">No Stripe prices on this product yet.</p>
-              <% end %>
-            <% rescue => e %>
-              <p class="text-gray-600">Couldn't load variants from Stripe (<%= e.class %>).</p>
-            <% end %>
-          </div>
-        <% end %>
-      </div>
-      <div>
-        <%= form.label :stripe_secret_key, "Stripe secret key", class: "field-label" %>
-        <%= form.password_field :stripe_secret_key, value: nil, autocomplete: "off", class: "field-input" %>
-        <p class="field-hint">Leave blank to keep current.</p>
-      </div>
-      <div>
-        <%= form.label :stripe_webhook_secret, "Stripe webhook signing secret", class: "field-label" %>
-        <%= form.password_field :stripe_webhook_secret, value: nil, autocomplete: "off", class: "field-input" %>
-        <% if product.persisted? %>
-          <p class="field-hint">Point this account's Stripe webhook at <code class="rounded-md bg-gray-100 px-1 py-0.5"><%= webhooks_stripe_url(product_id: product.id) %></code></p>
-        <% else %>
-          <p class="field-hint">Leave blank to keep current.</p>
-        <% end %>
-      </div>
-      <div>
-        <%= form.label :region_token_secret, "Regional pricing secret", class: "field-label" %>
-        <%= form.password_field :region_token_secret, value: nil, autocomplete: "off", class: "field-input" %>
-        <p class="field-hint">The same value as the site's REGION_TOKEN_SECRET. It turns regional prices on for a product with a band table. Leave blank to keep current.</p>
-      </div>
-      <div>
-        <%= form.label :checkout_success_url, "Checkout success URL", class: "field-label" %>
-        <%= form.url_field :checkout_success_url, class: "field-input" %>
-        <p class="field-hint">Where Stripe sends the buyer after a successful checkout.</p>
-      </div>
-      <div>
-        <%= form.label :checkout_cancel_url, "Checkout cancel URL", class: "field-label" %>
-        <%= form.url_field :checkout_cancel_url, class: "field-input" %>
-      </div>
-      <div>
-        <%= form.label :gift_card_url, "Gift card URL", class: "field-label" %>
-        <%= form.url_field :gift_card_url, class: "field-input" %>
-        <p class="field-hint">The storefront page that shows a gift card and redeems it. Leave blank to sell no gifts.</p>
-      </div>
-    </div>
-  </details>
-
-  <details class="disclosure" <%= "open" if failed.(:email) %>>
-    <summary>
-      <span class="section-title">Email</span>
-      <span class="ml-auto text-meta text-gray-500"><%= state.(:email) %></span>
-    </summary>
-    <div class="disclosure-body">
-      <div>
-        <%= form.label :sender_email, class: "field-label" %>
-        <%= form.text_field :sender_email, class: "field-input" %>
-      </div>
-      <div>
-        <%= form.label :loops_transactional_id, "Loops transactional ID", class: "field-label" %>
-        <%= form.text_field :loops_transactional_id, class: "field-input" %>
-        <p class="field-hint">License key + portal sign-in link email.</p>
-      </div>
-      <div>
-        <%= form.label :purchase_transactional_id, "Purchase receipt transactional ID", class: "field-label" %>
-        <%= form.text_field :purchase_transactional_id, class: "field-input" %>
-        <p class="field-hint">Instant purchase receipt: product, license key, amount, portal link.</p>
-      </div>
-      <div>
-        <%= form.label :refund_transactional_id, "Refund confirmation transactional ID", class: "field-label" %>
-        <%= form.text_field :refund_transactional_id, class: "field-input" %>
-        <p class="field-hint">Sent when a purchase is refunded.</p>
-      </div>
-      <div>
-        <%= form.label :expiry_reminder_transactional_id, "Expiry reminder transactional ID", class: "field-label" %>
-        <%= form.text_field :expiry_reminder_transactional_id, class: "field-input" %>
-        <p class="field-hint">Sent ~7 days before a time-limited license expires.</p>
-      </div>
-      <div>
-        <%= form.label :checkout_recovery_transactional_id, "Checkout recovery transactional ID", class: "field-label" %>
-        <%= form.text_field :checkout_recovery_transactional_id, class: "field-input" %>
-        <p class="field-hint">Sent once to a buyer who left checkout and agreed to promotional email. Leave blank to turn it off. Accept the promotions terms in the Stripe dashboard first.</p>
-      </div>
-      <div>
-        <%= form.label :gift_transactional_id, "Gift card transactional ID", class: "field-label" %>
-        <%= form.text_field :gift_transactional_id, class: "field-input" %>
-        <p class="field-hint">Sent to the buyer of a gift: the card link (card_url), the code (gift_code), and who it is for (to_name).</p>
-      </div>
-      <div>
-        <%= form.label :redemption_transactional_id, "Code redeemed transactional ID", class: "field-label" %>
-        <%= form.text_field :redemption_transactional_id, class: "field-input" %>
-        <p class="field-hint">Sent when a deal code (AppSumo) creates a license: the key (license_keys) and the Mac count (macs).</p>
-      </div>
-      <div>
-        <%= form.label :seats_added_transactional_id, "Code stacked transactional ID", class: "field-label" %>
-        <%= form.text_field :seats_added_transactional_id, class: "field-input" %>
-        <p class="field-hint">Sent when another deal code adds a Mac to an existing license: the key and the new Mac count (macs).</p>
-      </div>
-      <div>
-        <%= form.label :loops_api_key, "Loops API key", class: "field-label" %>
-        <%= form.password_field :loops_api_key, value: nil, autocomplete: "off", class: "field-input" %>
-        <p class="field-hint">Leave blank to use default.</p>
-      </div>
-      <div>
-        <%= form.label :loops_mailing_list_id, "Loops newsletter list ID", class: "field-label" %>
-        <%= form.text_field :loops_mailing_list_id, class: "field-input" %>
-        <p class="field-hint">Buyers are added to this mailing list on purchase. Leave blank to not add buyers to any list.</p>
-      </div>
-    </div>
-  </details>
-
-  <details class="disclosure" <%= "open" if failed.(:analytics) %>>
-    <summary>
-      <span class="section-title">Analytics</span>
-      <span class="ml-auto text-meta text-gray-500"><%= state.(:analytics) %></span>
-    </summary>
-    <div class="disclosure-body">
-      <p class="max-w-[68ch] text-body text-gray-600">Reports each sale to Plausible as a Purchase event, joined to the buyer's visit. Leave blank to report nothing.</p>
-      <div>
-        <%= form.label :plausible_domain, "Plausible site domain", class: "field-label" %>
-        <%= form.text_field :plausible_domain, placeholder: "example.com", class: "field-input" %>
-        <p class="field-hint">The domain the site is registered under in Plausible.</p>
-      </div>
-    </div>
-  </details>
-
-  <details class="disclosure" <%= "open" if failed.(:branding) %>>
-    <summary>
-      <span class="section-title">Branding</span>
-      <span class="ml-auto text-meta text-gray-500"><%= state.(:branding) %></span>
-    </summary>
-    <div class="disclosure-body">
-      <p class="max-w-[68ch] text-body text-gray-600">Applied to the pages customers see — recovery, sign-in and their license dashboard. Leave blank for the Licencio defaults.</p>
-      <div>
-        <%= form.label :logo_url, "Logo URL", class: "field-label" %>
-        <%= form.url_field :logo_url, placeholder: "https://example.com/logo.svg", class: "field-input" %>
-        <p class="field-hint">Shown above the form. Rendered at 32px tall, so SVG or a 2x PNG works best.</p>
-      </div>
-      <div class="grid gap-4 sm:grid-cols-2">
+      <% if product.new_record? %>
+        <%= form.field :slug %>
+        <%= form.field :bundle_identifier %>
+        <%= form.field :license_prefix, hint: "Baked into issued license keys — cannot be changed later." %>
+      <% else %>
         <div>
-          <%= form.label :accent_color, "Accent color", class: "field-label" %>
-          <%= form.text_field :accent_color, placeholder: "#2563eb", class: "field-input" %>
-          <p class="field-hint">Hex. Used for buttons, links, focus rings and highlights.</p>
+          <span class="field-label">Slug / Bundle / Prefix (locked)</span>
+          <p class="font-mono text-meta/6 text-zinc-500"><%= product.slug %> · <%= product.bundle_identifier %> · <%= product.license_prefix %></p>
         </div>
-        <div>
-          <%= form.label :background_color, "Background color", class: "field-label" %>
-          <%= form.text_field :background_color, placeholder: "#f9fafb", class: "field-input" %>
-          <p class="field-hint">Hex. The page background behind the card.</p>
-        </div>
-      </div>
+      <% end %>
     </div>
-  </details>
-
-  <% unless product.new_record? %>
-    <details class="disclosure">
-      <summary>
-        <span class="section-title">Keys</span>
-        <span class="ml-auto text-meta text-gray-500">auto-generated, read-only</span>
-      </summary>
-      <div class="disclosure-body">
-        <div>
-          <span class="field-label">API key</span>
-          <input type="text" readonly value="<%= product.api_key %>" class="field-readonly">
-          <p class="field-hint">Ships inside the app, so treat it as public. Rotate with <code>bin/rails "products:rotate_api_key[<%= product.slug %>]"</code>.</p>
-        </div>
-        <div>
-          <span class="field-label">Issuance key</span>
-          <input type="text" readonly value="<%= product.issuance_api_key? ? "Set, hidden" : "Not set, bundle stores can't issue" %>" class="field-readonly">
-          <p class="field-hint">Mints licenses for a bundle store. Mint or rotate with <code>bin/rails "products:rotate_issuance_key[<%= product.slug %>]"</code>.</p>
-        </div>
-        <div>
-          <span class="field-label">EdDSA public key</span>
-          <input type="text" readonly value="<%= product.eddsa_public_key %>" class="field-readonly">
-        </div>
-      </div>
-    </details>
   <% end %>
 
-  <div class="flex items-center gap-3 pt-2">
+  <%= render Ui::SectionComponent.new(title: "Licensing") do %>
+    <div class="space-y-8">
+      <%= form.field :update_policy, as: :select, choices: Product.update_policies.keys %>
+      <%= form.field :current_version, as: :number_field, label: "Current version", hint: "Latest released major version, for versioned policy." %>
+      <%= form.field :max_activations_default, as: :number_field, label: "Default seats" %>
+      <%= form.field :issues_unlimited_seats, as: :check_box, label: "Bundle stores may issue unlimited seats" do %>
+        Allows <code>?seats=unlimited</code> on the issue endpoint.
+      <% end %>
+      <%= form.field :update_duration_days, as: :number_field, label: "Update duration (days)", hint: "For time_limited policy." %>
+      <%= form.field :renewal_stripe_price_id, label: "Renewal price ID",
+            hint: "Optional. A cheaper \"another year of updates\" Stripe price, charged on renewal instead of what they originally paid. Hidden from the storefront and refused outside a renewal." %>
+      <%= form.field :lifetime_stripe_price_id, label: "Lifetime upgrade price ID",
+            hint: "Optional. A Stripe price that moves a time_limited license to the lifetime policy: same key, every future version, no expiry. Offered in the portal whenever it is set, hidden from the storefront, and refused to anyone who doesn't already own the product." %>
+      <%= form.field :trial_days, as: :number_field %>
+    </div>
+  <% end %>
+
+  <%= render Ui::DisclosureComponent.new(title: "Stripe", status: state.(:stripe), open: failed.(:stripe)) do %>
+    <div>
+      <%= form.field :stripe_product_id %>
+      <% if product.persisted? && product.stripe_product_id.present? %>
+        <div class="mt-3 border-t border-zinc-950/5 pt-3 text-body">
+          <p class="mb-1.5 text-meta font-medium text-zinc-700">Variants (managed in Stripe)</p>
+          <% begin %>
+            <% variants = product.variants %>
+            <% if variants.any? %>
+              <ul class="space-y-1 text-zinc-600">
+                <% variants.each do |v| %>
+                  <li>
+                    <%= v.name.presence || "(no nickname)" %> ·
+                    <%= v.seats || "∞" %> seat<%= "s" unless v.seats == 1 %> ·
+                    $<%= "%.2f" % (v.amount_cents.to_i / 100.0) %>
+                    <span class="font-mono text-meta text-zinc-600"><%= v.price_id %></span>
+                  </li>
+                <% end %>
+              </ul>
+              <% if variants.any? { |v| v.seats.nil? } %>
+                <p class="mt-2 flex items-start gap-1.5 text-body text-amber-700">
+                  <span aria-hidden="true">⚠</span>
+                  <span>A “∞” price issues <strong>uncapped</strong> licenses (unlimited devices). Set a <code class="rounded-md bg-amber-50 px-1">seats</code> metadata value on the Stripe price to cap it.</span>
+                </p>
+              <% end %>
+            <% else %>
+              <p class="text-zinc-600">No Stripe prices on this product yet.</p>
+            <% end %>
+          <% rescue => e %>
+            <p class="text-zinc-600">Couldn't load variants from Stripe (<%= e.class %>).</p>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+    <%= form.field :stripe_secret_key, label: "Stripe secret key", hint: "Leave blank to keep current.", **secret %>
+    <%= form.field :stripe_webhook_secret, label: "Stripe webhook signing secret", **secret do %>
+      <% if product.persisted? %>
+        Point this account's Stripe webhook at <code class="rounded-md bg-zinc-100 px-1 py-0.5"><%= webhooks_stripe_url(product_id: product.id) %></code>
+      <% else %>
+        Leave blank to keep current.
+      <% end %>
+    <% end %>
+    <%= form.field :region_token_secret, label: "Regional pricing secret", **secret,
+          hint: "The same value as the site's REGION_TOKEN_SECRET. It turns regional prices on for a product with a band table. Leave blank to keep current." %>
+    <%= form.field :checkout_success_url, as: :url_field, label: "Checkout success URL", hint: "Where Stripe sends the buyer after a successful checkout." %>
+    <%= form.field :checkout_cancel_url, as: :url_field, label: "Checkout cancel URL" %>
+    <%= form.field :gift_card_url, as: :url_field, label: "Gift card URL", hint: "The storefront page that shows a gift card and redeems it. Leave blank to sell no gifts." %>
+  <% end %>
+
+  <%= render Ui::DisclosureComponent.new(title: "Email", status: state.(:email), open: failed.(:email)) do %>
+    <%= form.field :sender_email %>
+    <%= form.field :loops_transactional_id, label: "Loops transactional ID", hint: "License key + portal sign-in link email." %>
+    <%= form.field :purchase_transactional_id, label: "Purchase receipt transactional ID", hint: "Instant purchase receipt: product, license key, amount, portal link." %>
+    <%= form.field :refund_transactional_id, label: "Refund confirmation transactional ID", hint: "Sent when a purchase is refunded." %>
+    <%= form.field :expiry_reminder_transactional_id, label: "Expiry reminder transactional ID", hint: "Sent ~7 days before a time-limited license expires." %>
+    <%= form.field :checkout_recovery_transactional_id, label: "Checkout recovery transactional ID",
+          hint: "Sent once to a buyer who left checkout and agreed to promotional email. Leave blank to turn it off. Accept the promotions terms in the Stripe dashboard first." %>
+    <%= form.field :gift_transactional_id, label: "Gift card transactional ID",
+          hint: "Sent to the buyer of a gift: the card link (card_url), the code (gift_code), and who it is for (to_name)." %>
+    <%= form.field :redemption_transactional_id, label: "Code redeemed transactional ID",
+          hint: "Sent when a deal code (AppSumo) creates a license: the key (license_keys) and the Mac count (macs)." %>
+    <%= form.field :seats_added_transactional_id, label: "Code stacked transactional ID",
+          hint: "Sent when another deal code adds a Mac to an existing license: the key and the new Mac count (macs)." %>
+    <%= form.field :loops_api_key, label: "Loops API key", hint: "Leave blank to use default.", **secret %>
+    <%= form.field :loops_mailing_list_id, label: "Loops newsletter list ID",
+          hint: "Buyers are added to this mailing list on purchase. Leave blank to not add buyers to any list." %>
+  <% end %>
+
+  <%= render Ui::DisclosureComponent.new(title: "Analytics", status: state.(:analytics), open: failed.(:analytics)) do %>
+    <p class="max-w-[68ch] text-body text-zinc-600">Reports each sale to Plausible as a Purchase event, joined to the buyer's visit. Leave blank to report nothing.</p>
+    <%= form.field :plausible_domain, label: "Plausible site domain", placeholder: "example.com", hint: "The domain the site is registered under in Plausible." %>
+  <% end %>
+
+  <%= render Ui::DisclosureComponent.new(title: "Branding", status: state.(:branding), open: failed.(:branding)) do %>
+    <p class="max-w-[68ch] text-body text-zinc-600">Applied to the pages customers see — recovery, sign-in and their license dashboard. Leave blank for the Licencio defaults.</p>
+    <%= form.field :logo_url, as: :url_field, label: "Logo URL", placeholder: "https://example.com/logo.svg",
+          hint: "Shown above the form. Rendered at 32px tall, so SVG or a 2x PNG works best." %>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <%= form.field :accent_color, label: "Accent color", placeholder: "#2563eb", hint: "Hex. Used for buttons, links, focus rings and highlights." %>
+      <%= form.field :background_color, label: "Background color", placeholder: "#f9fafb", hint: "Hex. The page background behind the card." %>
+    </div>
+  <% end %>
+
+  <% unless product.new_record? %>
+    <%= render Ui::DisclosureComponent.new(title: "Keys", status: "auto-generated, read-only") do %>
+      <%= render Ui::ReadonlyFieldComponent.new(label: "API key", value: product.api_key) do %>
+        Ships inside the app, so treat it as public. Rotate with <code>bin/rails "products:rotate_api_key[<%= product.slug %>]"</code>.
+      <% end %>
+      <%= render Ui::ReadonlyFieldComponent.new(label: "Issuance key",
+            value: product.issuance_api_key? ? "Set, hidden" : "Not set, bundle stores can't issue") do %>
+        Mints licenses for a bundle store. Mint or rotate with <code>bin/rails "products:rotate_issuance_key[<%= product.slug %>]"</code>.
+      <% end %>
+      <%= render Ui::ReadonlyFieldComponent.new(label: "EdDSA public key", value: product.eddsa_public_key) %>
+    <% end %>
+  <% end %>
+
+  <div class="flex items-center justify-end gap-3 border-t border-zinc-950/5 pt-8">
+    <%= link_to "Cancel", admin_root_path, class: "btn-plain" %>
     <%= form.submit (product.new_record? ? "Create product" : "Save changes"), class: "btn-primary" %>
-    <%= link_to "Cancel", admin_products_path, class: "link-muted text-body" %>
   </div>
 <% end %>

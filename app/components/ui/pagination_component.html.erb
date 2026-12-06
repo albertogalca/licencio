@@ -1,0 +1,10 @@
+<nav aria-label="Pagination" class="mt-6 flex items-center justify-between text-sm/6 text-zinc-500">
+  <span>
+    <span class="tabular-nums font-medium text-zinc-950"><%= helpers.number_with_delimiter(@pagination.total_count) %></span> total ·
+    page <span class="tabular-nums"><%= @pagination.page %></span> of <span class="tabular-nums"><%= @pagination.total_pages %></span>
+  </span>
+  <span class="flex gap-2">
+    <%= page_link "Prev", :chevron_left, @pagination.page - 1 %>
+    <%= page_link "Next", :chevron_right, @pagination.page + 1 %>
+  </span>
+</nav>

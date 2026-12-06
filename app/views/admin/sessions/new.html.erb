@@ -1,25 +1,11 @@
 <% content_for :title, "Sign in — Licencio" %>
 
-<div class="mx-auto mt-12 max-w-sm">
-  <div class="mb-6 flex items-center justify-center gap-2">
-    <%= image_tag "/icon.svg", alt: "", class: "h-6 w-6", aria: { hidden: true } %>
-    <span class="text-title font-semibold tracking-tight">Licencio</span>
-  </div>
-  <div class="card p-6">
-    <h1 class="section-title mb-5">Sign in</h1>
-
-    <%= form_with url: admin_session_path, method: :post, class: "space-y-4" do |form| %>
-      <div>
-        <%= form.label :email, class: "field-label" %>
-        <%= form.email_field :email, autofocus: true, autocomplete: "username",
-          class: "field-input" %>
-      </div>
-      <div>
-        <%= form.label :password, class: "field-label" %>
-        <%= form.password_field :password, autocomplete: "current-password",
-          class: "field-input" %>
-      </div>
-      <%= form.submit "Sign in", class: "btn-primary w-full" %>
-    <% end %>
-  </div>
-</div>
+<%= form_with url: admin_session_path, method: :post, class: "grid w-full max-w-sm grid-cols-1 gap-8" do |form| %>
+  <span class="flex size-10 items-center justify-center rounded-lg bg-zinc-900">
+    <%= image_tag "/icon.svg", alt: "", class: "size-6", aria: { hidden: true } %>
+  </span>
+  <h1 class="text-2xl/8 font-semibold text-zinc-950 sm:text-xl/8">Sign in to Licencio</h1>
+  <%= form.field :email, as: :email_field, autofocus: true, autocomplete: "username" %>
+  <%= form.field :password, as: :password_field, autocomplete: "current-password" %>
+  <%= form.submit "Sign in", class: "btn-primary w-full" %>
+<% end %>

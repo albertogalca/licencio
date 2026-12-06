@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 
 export default class extends Controller {
-  static targets = ["source", "copyIcon", "checkIcon"];
+  static targets = ["source", "button"];
 
   copy() {
     if (!navigator.clipboard) return this.select();
@@ -12,12 +12,9 @@ export default class extends Controller {
   }
 
   confirm() {
-    this.copyIconTarget.classList.add("hidden");
-    this.checkIconTarget.classList.remove("hidden");
-    setTimeout(() => {
-      this.checkIconTarget.classList.add("hidden");
-      this.copyIconTarget.classList.remove("hidden");
-    }, 1500);
+    clearTimeout(this.reset);
+    this.buttonTarget.dataset.copied = "";
+    this.reset = setTimeout(() => delete this.buttonTarget.dataset.copied, 1500);
   }
 
   select() {

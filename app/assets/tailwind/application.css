@@ -23,18 +23,10 @@
   --text-meta--line-height: 1.4;
   --text-body: 0.875rem; /* 14px — the reading size: labels, prose, hints, errors. */
   --text-body--line-height: 1.55;
-  --text-lead: 1rem; /* 16px — the one paragraph that introduces a page. */
-  --text-lead--line-height: 1.6;
-  --text-title: 1.25rem; /* 20px — page and section titles in the admin. */
-  --text-title--line-height: 1.25;
-  --text-display: 1.5rem; /* 24px — the portal's single page title. */
-  --text-display--line-height: 1.2;
-
-  /* Capitals sit too close at default spacing; 0.025em was not enough to open them. */
-  --tracking-caps: 0.06em;
-
-  --shadow-card:
-    0 1px 2px 0 rgb(17 24 39 / 0.04), 0 1px 3px 0 rgb(17 24 39 / 0.06);
+  /* Toasts and the chart readout float above the page. */
+  --shadow-panel:
+    0 0 0 1px rgb(9 9 11 / 0.05), 0 4px 6px -1px rgb(9 9 11 / 0.08),
+    0 10px 24px -12px rgb(9 9 11 / 0.18);
 }
 
 @font-face {
@@ -55,15 +47,17 @@
 /* ---- Base --------------------------------------------------------------- */
 @layer base {
   :root {
-    --brand-bg: var(--color-gray-50);
+    --brand-bg: var(--color-zinc-50);
     /* Primary buttons are near-black everywhere; a branded portal points these at its
        accent instead (see brand_style), so admin pages stay as they were. */
-    --brand-btn: var(--color-gray-900);
-    --brand-btn-hover: var(--color-gray-800);
-    --brand-btn-active: var(--color-gray-950);
+    --brand-btn: var(--color-zinc-900);
+    --brand-btn-hover: var(--color-zinc-800);
+    --brand-btn-active: var(--color-zinc-950);
 
-    /* One chevron for every control that opens something — select, disclosure. */
-    --chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none' stroke='%236b7280' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+    /* A select opens a list, so it shows an up-and-down chevron; a disclosure folds down. */
+    --chevron-up-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2371717a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.75 10.75L8 13l2.25-2.25M10.25 5.25L8 3 5.75 5.25'/%3E%3C/svg%3E");
+    --chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none' stroke='%2371717a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+    --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8L6 11L11 3.5'/%3E%3C/svg%3E");
   }
   body {
     -webkit-font-smoothing: antialiased;
@@ -89,49 +83,69 @@
   summary:focus-visible,
   textarea:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid var(--color-accent-600);
+    outline: 2px solid var(--color-blue-500);
     outline-offset: 2px;
   }
 }
 
 /* ---- Components ---------------------------------------------------------- */
+/* The look follows Catalyst: zinc neutrals, 1px hairlines at zinc-950/5–10, rounded-lg
+   controls, semibold buttons with a soft inset highlight. Atoms live here as classes so
+   link_to, button_to and form.submit all wear them; composed pieces are ViewComponents. */
 @layer components {
   /* Buttons -------------------------------------------------------------- */
   .btn-primary,
   .btn-ghost,
+  .btn-plain,
   .btn-danger {
-    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-4 py-2 text-body font-medium transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+    @apply relative inline-flex cursor-pointer items-center justify-center gap-x-2 rounded-lg border px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(2.5)-1px)] text-base/6 font-semibold sm:px-[calc(--spacing(3)-1px)] sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/6 disabled:cursor-not-allowed disabled:opacity-50;
+    transition-property: color, background-color, border-color, scale;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
   }
+  /* A press gives way under the finger. .btn-static opts out where motion would distract. */
+  :is(.btn-primary, .btn-ghost, .btn-plain, .btn-danger):active:not(:disabled, .btn-static) {
+    scale: 0.96;
+  }
+  /* Semibold labels carry a 2px icon stroke. An icon beside a label sits 2px closer to the
+     edge, or the padding looks heavier on its side; an icon alone keeps the full padding. */
+  :is(.btn-primary, .btn-ghost, .btn-plain, .btn-danger) > svg {
+    stroke-width: 2;
+  }
+  :is(.btn-primary, .btn-ghost, .btn-plain, .btn-danger) > svg:first-child:not(:only-child) {
+    margin-inline-start: -0.125rem;
+  }
+  :is(.btn-primary, .btn-ghost, .btn-plain, .btn-danger) > svg:last-child:not(:only-child) {
+    margin-inline-end: -0.125rem;
+  }
+  /* Solid. A branded portal points --brand-btn at its accent (see brand_style). The inset
+     line is the lit top edge; hover lays a white wash over whatever the fill is. */
   .btn-primary {
-    @apply text-white;
+    @apply border-zinc-950/90 text-white;
     background-color: var(--brand-btn);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.15),
+      0 1px 2px 0 rgb(0 0 0 / 0.05);
   }
-  .btn-primary:hover {
-    background-color: var(--brand-btn-hover);
-  }
-  .btn-primary:active {
-    background-color: var(--brand-btn-active);
+  .btn-primary:hover:not(:disabled) {
+    background-image: linear-gradient(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.1));
   }
   .btn-ghost {
-    @apply border border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900;
+    @apply border-zinc-950/10 bg-white text-zinc-950 hover:bg-zinc-950/[0.025];
   }
+  .btn-plain {
+    @apply border-transparent text-zinc-950 hover:bg-zinc-950/5;
+  }
+  /* Destructive but never the page's primary action, so it is outlined, not filled. The
+     confirmation that follows is where the weight belongs. */
   .btn-danger {
-    @apply bg-red-600 text-white hover:bg-red-700 active:bg-red-800;
-  }
-  /* The press-scale is the only transform left in the system; it needs the same opt-out
-     the toast and the disclosure chevron already have. Colour feedback stays. */
-  @media (prefers-reduced-motion: reduce) {
-    .btn-primary:active,
-    .btn-ghost:active,
-    .btn-danger:active {
-      transform: none;
-    }
+    @apply border-zinc-950/10 bg-white text-red-600 hover:bg-red-50;
   }
   .link-muted {
-    @apply font-medium text-gray-500 transition-colors hover:text-gray-900;
+    @apply font-medium text-zinc-500 transition-colors hover:text-zinc-950;
   }
   .link-accent {
-    @apply font-medium text-accent-700 transition-colors hover:text-accent-800;
+    @apply font-medium text-zinc-950 underline decoration-zinc-950/50 underline-offset-2 transition-colors hover:decoration-zinc-950;
   }
   /* The one destructive inline action: "Deactivate". */
   .link-danger {
@@ -144,20 +158,22 @@
   .tap-target {
     @apply -my-3.5 inline-block py-3.5;
   }
+
+  /* A raised white panel: the auth form, a portal license, a disclosure. */
   .card,
   .disclosure {
-    @apply rounded-lg border border-gray-200 bg-white shadow-card;
+    @apply rounded-lg bg-white shadow-xs ring-1 ring-zinc-950/5;
   }
-  /* Every heading below the page h1. */
+  /* Catalyst's Subheading: every heading below the page title. */
   .section-title {
-    @apply text-body font-semibold text-gray-900;
+    @apply text-base/7 font-semibold text-zinc-950 sm:text-sm/6;
   }
   /* Nothing to show yet, or nothing matched a filter. */
   .empty-state {
-    @apply rounded-lg border border-dashed border-gray-200 bg-white px-6 py-12 text-center text-lead text-gray-600;
+    @apply rounded-lg border border-dashed border-zinc-950/10 px-6 py-12 text-center text-base/6 text-zinc-500 sm:text-sm/6;
   }
   .toast {
-    @apply pointer-events-auto flex items-start gap-2.5 rounded-md px-4 py-3 text-body shadow-card ring-1 ring-inset;
+    @apply pointer-events-auto flex items-start gap-2.5 rounded-lg px-4 py-3 text-sm/6 shadow-panel ring-1 ring-inset;
     transition:
       transform 300ms cubic-bezier(0.23, 1, 0.32, 1),
       opacity 300ms ease-out;
@@ -179,21 +195,26 @@
     }
   }
 
+  /* One of a few options picked with a radio: the whole row is the hit area, and the
+     picked row carries the accent ring. */
+  .choice {
+    @apply flex cursor-pointer items-center justify-between rounded-lg border border-zinc-950/10 px-3 py-2 text-sm/6 transition-colors hover:bg-zinc-950/[0.025] has-[:checked]:border-accent-600 has-[:checked]:ring-1 has-[:checked]:ring-accent-600;
+  }
+
   /* Disclosure ----------------------------------------------------------- */
-  /* A native <details> that reads as a card in both states. Settings that are
-     filled in once and never touched live in here. */
+  /* Settings filled in once and never touched again fold away in here. */
   .disclosure {
     @apply overflow-hidden;
   }
   .disclosure > summary {
-    @apply flex cursor-pointer list-none items-center gap-3 px-6 py-4 transition-colors hover:bg-gray-50;
+    @apply flex cursor-pointer list-none items-center gap-3 px-6 py-4 transition-colors hover:bg-zinc-950/[0.025];
   }
   .disclosure > summary::-webkit-details-marker {
     display: none;
   }
   .disclosure > summary::after {
     content: "";
-    @apply h-5 w-5 shrink-0 bg-center bg-no-repeat transition-transform duration-150 ease-out;
+    @apply h-5 w-5 shrink-0 bg-center bg-no-repeat transition-[transform] duration-150 ease-out;
     background-image: var(--chevron-down);
     background-size: 1.1rem;
   }
@@ -201,7 +222,7 @@
     transform: rotate(180deg);
   }
   .disclosure-body {
-    @apply space-y-4 border-t border-gray-100 px-6 pb-6 pt-5;
+    @apply space-y-8 border-t border-zinc-950/5 px-6 pb-6 pt-6;
   }
   @media (prefers-reduced-motion: reduce) {
     .disclosure > summary::after {
@@ -211,78 +232,105 @@
 
   /* Forms ---------------------------------------------------------------- */
   .field-label {
-    @apply mb-1 block text-body font-medium text-gray-700;
+    @apply mb-3 block text-base/6 font-medium text-zinc-950 select-none sm:text-sm/6;
   }
   .field-hint {
-    @apply mt-1.5 max-w-[68ch] text-body text-gray-500;
+    @apply mt-3 max-w-[68ch] text-base/6 text-zinc-500 sm:text-sm/6;
   }
   .field-input,
   .field-select {
-    @apply w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-body text-gray-900 shadow-xs transition-shadow placeholder:text-gray-600 focus:border-accent-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/40;
+    @apply block w-full appearance-none rounded-lg border border-zinc-950/10 bg-white px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(2.5)-1px)] text-base/6 text-zinc-950 shadow-xs transition-colors placeholder:text-zinc-500 hover:border-zinc-950/20 sm:px-[calc(--spacing(3)-1px)] sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/6;
+  }
+  /* The focus ring sits on the border, inside the box, as on Catalyst's control wrapper. */
+  .field-input:focus-visible,
+  .field-select:focus-visible {
+    outline: 2px solid var(--color-blue-500);
+    outline-offset: -1px;
   }
   .field-select {
-    -webkit-appearance: none;
-    -moz-appearance: none;
-    appearance: none;
-    background-image: var(--chevron-down);
+    background-image: var(--chevron-up-down);
     background-repeat: no-repeat;
-    background-position: right 0.6rem center;
-    background-size: 1.1rem;
-    padding-right: 2.25rem;
+    background-position: right 0.5rem center;
+    background-size: 1rem;
+    @apply pr-[calc(--spacing(10)-1px)] sm:pr-[calc(--spacing(9)-1px)];
+  }
+  .field-checkbox {
+    @apply mt-[3px] size-4.5 shrink-0 sm:mt-1 sm:size-4 cursor-pointer appearance-none rounded-[0.3125rem] border border-zinc-950/15 bg-white bg-center bg-no-repeat shadow-xs transition-colors hover:border-zinc-950/30 checked:border-zinc-950/90 checked:bg-zinc-900;
+  }
+  .field-checkbox:checked {
+    background-image: var(--check);
+    background-size: 0.75rem;
+  }
+  .field-checkbox:focus-visible {
+    outline: 2px solid var(--color-blue-500);
+    outline-offset: 2px;
   }
   /* A generated value the admin can copy but not edit. */
   .field-readonly {
-    @apply mt-1 w-full rounded-md border border-gray-200 bg-gray-50 px-3 py-2 font-mono text-meta text-gray-500;
+    @apply block w-full rounded-lg border border-zinc-950/10 bg-zinc-950/[0.025] px-3 py-1.5 font-mono text-meta/6 text-zinc-500;
   }
 
   /* Badges --------------------------------------------------------------- */
   .badge-gray,
   .badge-accent,
   .badge-red,
-  .badge-amber {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-meta font-medium ring-1 ring-inset;
+  .badge-amber,
+  .badge-lime,
+  .badge-pink {
+    @apply inline-flex items-center gap-x-1.5 rounded-md px-1.5 py-0.5 text-sm/5 font-medium sm:text-xs/5 forced-colors:outline;
   }
   .badge-gray {
-    @apply bg-gray-50 text-gray-600 ring-gray-500/20;
+    @apply bg-zinc-600/10 text-zinc-700;
   }
-  /* Follows the product's accent on a branded portal, unlike red and amber. */
+  /* Follows the product's accent on a branded portal, unlike the rest. */
   .badge-accent {
-    @apply bg-accent-50 text-accent-700 ring-accent-600/20;
+    @apply bg-accent-500/15 text-accent-700;
   }
   .badge-red {
-    @apply bg-red-50 text-red-700 ring-red-600/20;
+    @apply bg-red-500/15 text-red-700;
   }
   .badge-amber {
-    @apply bg-amber-50 text-amber-700 ring-amber-600/20;
+    @apply bg-amber-400/20 text-amber-700;
+  }
+  /* A change for the better or the worse, beside a figure. */
+  .badge-lime {
+    @apply bg-lime-400/20 text-lime-700;
+  }
+  .badge-pink {
+    @apply bg-pink-400/15 text-pink-700;
   }
 
   /* Data tables ---------------------------------------------------------- */
+  /* No frame: hairline rules on the page, the first and last columns flush with the text
+     around the table. */
   .data-table {
-    @apply w-full text-body;
+    @apply min-w-full text-left text-sm/6 whitespace-nowrap text-zinc-950;
   }
   .data-table thead {
-    @apply bg-gray-50 text-left text-meta font-semibold uppercase tracking-caps text-gray-600;
+    @apply text-zinc-500;
   }
   .data-table th {
-    @apply whitespace-nowrap px-4 py-2.5 font-medium;
+    @apply border-b border-b-zinc-950/10 px-4 py-2 font-medium first:pl-1 last:pr-1;
   }
   .data-table td {
-    @apply px-4 py-2.5 align-middle;
+    @apply border-b border-zinc-950/5 px-4 py-4 align-middle first:pl-1 last:pr-1;
   }
   .data-table tbody tr {
-    @apply border-t border-gray-100 transition-colors hover:bg-gray-50/70;
+    @apply transition-colors hover:bg-zinc-950/[0.025];
   }
-  /* State reaches the whole row, not just the pill. A background tint, never a left-border
-     rail. Each state carries its own hover, or the neutral hover above cancels it. */
+  /* State reaches the whole row, not just the badge. */
   .data-table tbody tr.row-refunded {
-    @apply bg-red-50 hover:bg-red-100;
+    @apply bg-red-500/5 hover:bg-red-500/10;
   }
   .data-table tbody tr.row-expired {
-    @apply bg-amber-50 hover:bg-amber-100;
+    @apply bg-amber-400/10 hover:bg-amber-400/15;
   }
-  /* The identifier you scan a page of rows for. Weight and one unbroken line, not size —
-     a 43-character key set larger just wraps sooner. */
+  /* Figures line up on their last digit. */
+  .data-table .cell-num {
+    @apply text-right tabular-nums;
+  }
+  /* The identifier you scan a page of rows for. */
   .data-table td.cell-key {
-    @apply whitespace-nowrap font-medium text-gray-900;
+    @apply font-medium text-zinc-950;
   }
 }

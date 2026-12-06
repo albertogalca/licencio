@@ -1,0 +1,14 @@
+<div data-controller="clipboard" class="relative min-w-0 flex-1">
+  <input type="text" readonly value="<%= @value %>" <%= tag.attributes(id: @id) %>
+         data-clipboard-target="source" data-action="focus->clipboard#select"
+         class="field-input w-full pr-11 font-mono text-body">
+  <%# Both icons stay in the DOM and cross-fade, so the swap animates both ways. The check
+      is the static cue: it stays until the copy icon returns. %>
+  <button type="button" data-action="clipboard#copy" data-clipboard-target="button" aria-label="<%= @label %>"
+          class="group absolute inset-y-0 right-0 flex cursor-pointer items-center rounded-r-lg px-3 text-zinc-500 transition-colors hover:text-zinc-950">
+    <span class="relative size-4">
+      <%= render Ui::IconComponent.new(:copy, class: "absolute inset-0 size-4 transition-[opacity,filter,scale] duration-300 ease-[cubic-bezier(0.2,0,0,1)] group-data-copied:scale-[0.25] group-data-copied:opacity-0 group-data-copied:blur-[4px]") %>
+      <%= render Ui::IconComponent.new(:check, class: "absolute inset-0 size-4 scale-[0.25] text-accent-600 opacity-0 blur-[4px] transition-[opacity,filter,scale] duration-300 ease-[cubic-bezier(0.2,0,0,1)] group-data-copied:scale-100 group-data-copied:opacity-100 group-data-copied:blur-none") %>
+    </span>
+  </button>
+</div>

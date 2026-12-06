@@ -1,0 +1,10 @@
+<section>
+  <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <div class="min-w-0">
+      <h2 class="section-title"><%= @title %></h2>
+      <% if @description %><p class="mt-1 max-w-[68ch] text-base/6 text-zinc-500 sm:text-sm/6"><%= @description %></p><% end %>
+    </div>
+    <% if actions? %><div class="flex shrink-0 flex-wrap items-center gap-3"><%= actions %></div><% end %>
+  </div>
+  <% if body? %><div class="mt-4"><%= content %></div><% end %>
+</section>

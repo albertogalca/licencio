@@ -1,0 +1,9 @@
+<div class="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2">
+  <% @messages.each do |kind, message| %>
+    <% tone = TONES.fetch(kind) %>
+    <div data-controller="flash" role="status" class="toast <%= tone[:toast] %>">
+      <%= render Ui::IconComponent.new(tone[:icon], class: "mt-px size-4.5 shrink-0 #{tone[:icon_color]}") %>
+      <span><%= message %></span>
+    </div>
+  <% end %>
+</div>

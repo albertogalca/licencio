@@ -1,0 +1,8 @@
+<div class="w-full max-w-sm">
+  <h1 class="mb-2 text-center text-2xl/8 text-balance font-semibold text-zinc-950 sm:text-xl/8"><%= @title %></h1>
+  <% if @subtitle %>
+    <p class="mx-auto mb-6 max-w-sm text-balance text-center text-base/6 text-zinc-500 sm:text-sm/6"><%= @subtitle %></p>
+  <% end %>
+  <div class="card p-6 <%= "mt-6" unless @subtitle %>"><%= content %></div>
+  <% if footer? %><div class="mt-6 text-center text-body text-zinc-600"><%= footer %></div><% end %>
+</div>

@@ -3,6 +3,8 @@ class ApplicationController < ActionController::Base
 
   stale_when_importmap_changes
 
+  default_form_builder FieldFormBuilder
+
   helper_method :branded_product
 
   private

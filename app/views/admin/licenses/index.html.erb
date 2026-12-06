@@ -1,61 +1,39 @@
-<% content_for :title, "Licenses — Licencio" %>
-
-<div class="mb-8 flex items-center justify-between gap-4">
-  <h1 class="text-title font-bold tracking-tight">Licenses</h1>
-  <%= link_to "New license", new_admin_license_path, class: "btn-primary" %>
-</div>
-
-<%= form_with url: admin_licenses_path, method: :get, class: "mb-5 flex flex-wrap items-center gap-3" do |form| %>
-  <%= form.text_field :q, value: params[:q], placeholder: "Search key, customer, product…",
-    class: "field-input min-w-64 flex-1" %>
-  <%= form.select :product_id, Product.order(:name).pluck(:name, :id), { include_blank: "All products", selected: params[:product_id] },
-    class: "field-select w-auto", onchange: "this.form.requestSubmit()" %>
-  <%= form.select :status, License.statuses.keys, { include_blank: "All statuses", selected: params[:status] },
-    class: "field-select w-auto", onchange: "this.form.requestSubmit()" %>
-  <%= form.submit "Search", class: "btn-primary" %>
-  <% if params[:q].present? || params[:product_id].present? || params[:status].present? %>
-    <%= link_to "Clear", admin_licenses_path, class: "link-muted px-1" %>
+<%= render Admin::PageHeaderComponent.new(title: "Licenses", description: "Every key issued, by purchase, code or hand.") do |header| %>
+  <% header.with_actions do %>
+    <%= link_to new_admin_license_path, class: "btn-primary" do %>
+      <%= render Ui::IconComponent.new(:plus, class: "size-4") %> New license
+    <% end %>
   <% end %>
 <% end %>
 
+<% filters = Admin::FilterBarComponent.new(url: admin_licenses_path, params:, placeholder: "Search key, customer, product…",
+     facets: [ [ :product_id, Product.order(:name).pluck(:name, :id), "All products" ],
+               [ :status, License.statuses.keys, "All statuses" ] ]) %>
+<%# Filters that can only ever match nothing stay hidden until there are licenses. %>
+<%= render filters if @licenses.any? || filters.active? %>
+
 <% if @licenses.any? %>
-  <div class="card overflow-x-auto">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Key</th>
-          <th>Product</th>
-          <th>Customer</th>
-          <th>Status</th>
-          <th>Seats</th>
-          <th>Expires</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% @licenses.each do |license| %>
-          <tr class="<%= "row-#{license.status}" if license.refunded? || license.expired? %>">
-            <td class="cell-key font-mono text-meta">
-              <%= link_to license.license_key, edit_admin_license_path(license),
-                    class: "text-gray-900 underline-offset-2 hover:text-accent-700 hover:underline" %>
-            </td>
-            <td class="text-gray-600"><%= license.product.name %></td>
-            <td class="text-gray-600"><%= license.customer&.email %></td>
-            <td class="whitespace-nowrap"><%= status_badge(license.status) %>
-              <% if license.internal? %><span class="text-meta text-gray-500">internal</span><% end %>
-              <% if license.trial? %><span class="text-meta text-gray-500">trial</span><% end %></td>
-            <td class="text-gray-600 tabular-nums"><%= license.max_activations || "∞" %></td>
-            <td class="whitespace-nowrap text-gray-600 tabular-nums"><%= license.expires_at&.to_date %></td>
-          </tr>
-        <% end %>
-      </tbody>
-    </table>
-  </div>
-  <%= render "admin/pagination" %>
-<% elsif params[:q].present? || params[:product_id].present? || params[:status].present? %>
-  <p class="empty-state">No licenses match that search.</p>
+  <%= render Ui::TableComponent.new(headers: [ "Key", "Product", "Customer", "Status", [ "Seats", :num ], "Expires" ], pagination: @pagination) do %>
+    <% @licenses.each do |license| %>
+      <tr class="<%= "row-#{license.status}" if license.refunded? || license.expired? %>">
+        <td class="cell-key font-mono text-meta">
+          <%= link_to license.license_key, edit_admin_license_path(license),
+                class: "text-zinc-900 underline-offset-2 hover:text-accent-700 hover:underline" %>
+        </td>
+        <td class="text-zinc-600"><%= license.product.name %></td>
+        <td class="text-zinc-600"><%= license.customer&.email %></td>
+        <td class="whitespace-nowrap"><%= status_badge(license.status) %>
+          <% if license.internal? %><span class="text-meta text-zinc-500">internal</span><% end %>
+          <% if license.trial? %><span class="text-meta text-zinc-500">trial</span><% end %></td>
+        <td class="cell-num text-zinc-600"><%= license.max_activations || "∞" %></td>
+        <td class="whitespace-nowrap text-zinc-600 tabular-nums"><%= license.expires_at&.to_date %></td>
+      </tr>
+    <% end %>
+  <% end %>
+<% elsif filters.active? %>
+  <%= render Ui::EmptyStateComponent.new("No licenses match that search.", icon: :search) %>
 <% else %>
-  <div class="empty-state">
-    <p>No licenses yet. Stripe issues one on every purchase — or add one by hand.</p>
-    <%= link_to "New license", new_admin_license_path, class: "btn-primary mt-4" %>
-  </div>
+  <%= render Ui::EmptyStateComponent.new("No licenses yet. Stripe issues one on every purchase — or add one by hand.", icon: :key) do %>
+    <%= link_to "New license", new_admin_license_path, class: "btn-primary" %>
+  <% end %>
 <% end %>

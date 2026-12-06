@@ -55,7 +55,7 @@ Rails.application.routes.draw do
 
   namespace :admin do
     resource  :session, only: [ :new, :create, :destroy ]
-    resources :products, only: [ :index, :new, :create, :edit, :update ]
+    resources :products, only: [ :new, :create, :edit, :update ]
     resources :licenses, only: [ :index, :new, :create, :edit, :update ] do
       resources :emails, only: :create # resend a lifecycle email (kind param)
     end

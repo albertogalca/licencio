@@ -1,0 +1,9 @@
+<div class="overflow-x-auto">
+  <table class="data-table">
+    <thead>
+      <tr><% @columns.each do |column| %><th scope="col" class="<%= "cell-num" if column.numeric %>"><%= column.label %></th><% end %></tr>
+    </thead>
+    <tbody><%= content %></tbody>
+  </table>
+</div>
+<% if @pagination %><%= render Ui::PaginationComponent.new(@pagination) %><% end %>

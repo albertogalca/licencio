@@ -1,16 +1,23 @@
 class Admin::DashboardController < Admin::BaseController
   def show
-    since = 30.days.ago
+    now = Time.current
+    since = 30.days.ago(now)
+    before = since - 30.days
 
     # Internal licenses (team, App Review and sandbox purchases) are not customers.
     licenses = License.where(internal: false)
-    @active_licenses  = licenses.active.count
-    @new_licenses     = licenses.where(created_at: since..).count
+    @active_licenses = licenses.active.count
+    @new_licenses    = Trend.new(current: licenses.where(created_at: since..).count,
+                                 previous: licenses.where(created_at: before...since).count)
     # ponytail: no refunded_at column — updated_at proxies it since refund! only
     # touches status. Add a refunded_at column if this needs to be exact.
-    @refunded         = licenses.refunded.where(updated_at: since..).count
-    @customers        = Customer.count
-    @active_devices   = Activation.active.count
+    @refunded        = Trend.new(current: licenses.refunded.where(updated_at: since..).count,
+                                 previous: licenses.refunded.where(updated_at: before...since).count)
+    # Totals compare with where they stood 30 days ago.
+    @customers       = Trend.new(current: Customer.count, previous: Customer.where(created_at: ...since).count)
+    @active_devices  = Trend.new(current: Activation.active.count,
+                                 previous: Activation.where(activated_at: ...since)
+                                             .where("deactivated_at IS NULL OR deactivated_at > ?", since).count)
 
     # Two grouped queries, not two per product: the Studio Model means the catalogue grows
     # and the overview shouldn't get slower every time it does.
