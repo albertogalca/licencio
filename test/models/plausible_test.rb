@@ -8,6 +8,7 @@ class PlausibleTest < ActiveSupport::TestCase
 
     assert_equal "https://plausible.example/api/event", sent.uri.to_s
     assert_equal UA, sent["User-Agent"]
+    assert_equal "203.0.113.7", sent["X-Plausible-IP"]
     assert_equal "203.0.113.7", sent["X-Forwarded-For"]
     assert_equal "application/json", sent["Content-Type"]
     assert_equal({ "name" => "Purchase", "domain" => "example.com", "url" => "https://example.com/pricing",

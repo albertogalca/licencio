@@ -51,6 +51,9 @@ module Plausible
     req = Net::HTTP::Post.new(uri)
     req["Content-Type"] = "application/json"
     req["User-Agent"] = visit.user_agent
+    # A self-hosted Plausible reads X-Plausible-IP first. X-Forwarded-For alone is not enough there: a
+    # proxy in front of it may replace that header with this server's address. Plausible Cloud reads the latter.
+    req["X-Plausible-IP"] = visit.ip
     req["X-Forwarded-For"] = visit.ip
     req.body = JSON.generate(name: "Purchase", domain:, url: visit.url_on(domain),
       props: { amount: amount(amount, currency), currency: currency.to_s.upcase, item:, kind: })
