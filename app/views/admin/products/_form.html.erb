@@ -119,6 +119,10 @@
           hint: "Sent when a deal code (AppSumo) creates a license: the key (license_keys) and the Mac count (macs)." %>
     <%= form.field :seats_added_transactional_id, label: "Code stacked transactional ID",
           hint: "Sent when another deal code adds a Mac to an existing license: the key and the new Mac count (macs)." %>
+    <%= form.field :trial_discount_transactional_id, label: "Trial discount transactional ID",
+          hint: "Sent when somebody whose trial ended asks for the discount: discount_code and pricing_url. Leave blank to turn it off." %>
+    <%= form.field :trial_discount_code, label: "Trial discount code",
+          hint: "A promotion code that already exists in this product's Stripe account." %>
     <%= form.field :loops_api_key, label: "Loops API key", hint: "Leave blank to use default.", **secret %>
     <%= form.field :loops_mailing_list_id, label: "Loops newsletter list ID",
           hint: "Buyers are added to this mailing list on purchase. Leave blank to not add buyers to any list." %>

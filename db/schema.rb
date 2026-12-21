@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -218,6 +218,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
     t.string "student_discount_code"
     t.string "student_transactional_id"
     t.integer "trial_days"
+    t.string "trial_discount_code"
+    t.string "trial_discount_transactional_id"
     t.string "unlock_transactional_id"
     t.integer "update_duration_days"
     t.string "update_policy", null: false

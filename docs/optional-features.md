@@ -12,6 +12,7 @@ license keys exactly as the [operating guide](operating-guide.md) describes.
 - [Bundle stores](#bundle-stores)
 - [Checkout recovery](#checkout-recovery)
 - [Student discount](#student-discount)
+- [Trial discount](#trial-discount)
 - [Regional pricing](#regional-pricing)
 - [App Store purchases](#app-store-purchases)
 
@@ -132,6 +133,34 @@ Product.find_by!(slug: "my-app").update!(
   student_discount_code: "STUDENT40",
   student_transactional_id: "<loops template id>")
 ```
+
+## Trial discount
+
+A trial has no email, so a person who doesn't buy when it ends is gone. With this on, your
+app can offer a discount at that moment: the person types their email, and Licencio sends a
+Stripe promotion code to it.
+
+1. Create the promotion code in the Product's Stripe account.
+2. Create a Loops template and paste its id into **Trial discount transactional ID**. It gets
+   `discount_code`, `pricing_url` (your `checkout_cancel_url`), `product_name` and
+   `sender_email`. Copy for it is in
+   [`email-templates/trial-discount.md`](email-templates/trial-discount.md).
+3. Type the code into **Trial discount code**.
+
+```bash
+curl -X POST https://YOUR_HOST/api/trials/discount \
+  -H "X-Api-Key: <product API key>" \
+  -H "Content-Type: application/json" \
+  -d '{"hardware_id":"<device id>","email":"ada@example.com","newsletter":false}'
+# → { "sent": true }
+```
+
+The device must have a trial that's over, or the answer is `403 trial_not_ended`. Each
+address gets 1 email per Product per day, and each IP 5 requests a minute. An address that
+already owns a license gets its key and a portal link instead of a code.
+
+Send `newsletter: true` only when the person ticked a box for it. It adds them to the
+Product's Loops newsletter list.
 
 ## Regional pricing
 

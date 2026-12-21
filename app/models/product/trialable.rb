@@ -89,6 +89,10 @@ module Product::Trialable
       start_trial(hardware_id:, machine_id:)
   end
 
+  def trial_ended_on?(hardware_id)
+    licenses.trials.where(expires_at: ..Time.current).joins(:activations).exists?(activations: { hardware_id: })
+  end
+
   def trial_report(now: Time.current)
     TrialReport.from(trial_days ? trials_started(TrialReport.window(now)) : [], now:)
   end
