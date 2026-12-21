@@ -4,6 +4,7 @@ class Product < ApplicationRecord
   include Trialable
   include AppStoreTrialable
   include RegionalPricing
+  include Discountable
 
   Variant = Data.define(:price_id, :name, :amount_cents, :seats)
   UpgradeVariant = Data.define(:price_id, :name, :amount_cents, :currency, :seats, :from_seats)
@@ -244,10 +245,6 @@ class Product < ApplicationRecord
   # Distinct buyers of this product (Lemon Squeezy imports + Stripe), for the
   # storefront's "trusted by N" social proof.
   def customer_count = customers.distinct.count
-
-  # Both halves or nothing: a code with no template can't be delivered, and a template
-  # with no code would mail an empty discount.
-  def student_discount? = student_transactional_id.present? && student_discount_code.present?
 
   # Off unless the template is set, because the session params below are only valid on a
   # Stripe account that has accepted the promotions terms in its dashboard. Picmal's has

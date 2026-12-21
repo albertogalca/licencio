@@ -24,6 +24,7 @@ Details and examples in [client integration](client-integration.md).
 |-----------------|------|--------------|-------|
 | `POST /api/licenses/activate` | API key | activates a device (or starts a trial) and returns `{ jwt, public_key, customer }` | 30/min |
 | `DELETE /api/licenses/deactivate` | API key | frees a device's seat. `204` on success | 30/min |
+| `POST /api/trials/discount` | API key | emails a discount code to somebody whose trial is over. See [optional features](optional-features.md#trial-discount) | 5/min |
 | `POST /api/licenses/validate` | none | does this key unlock the app? No token, no seat. CORS open | 5/min |
 
 ## Your website
@@ -119,7 +120,9 @@ A `429` (rate limited) has an empty body.
 | `license_not_eligible` | 403 | validate: the key is a trial |
 | `seat_limit_reached` | 409 | every seat is in use |
 | `trial_unavailable` | 403 | no key sent and the Product has no trial |
-| `missing_hardware_id` | 422 | activate or deactivate without `hardware_id` |
+| `trial_not_ended` | 403 | trial discount: that device has no finished trial |
+| `trial_discount_unavailable` | 503 | trial discount isn't set up for this Product |
+| `missing_hardware_id` | 422 | activate, deactivate or trial discount without `hardware_id` |
 | `device_not_active` | 404 | deactivate: that device had no seat |
 | `price_not_found` | 404 | checkout: the price is gone, or isn't this Product's |
 | `product_not_found` | 404 | no Product with that slug |

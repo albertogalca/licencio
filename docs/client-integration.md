@@ -239,7 +239,8 @@ token for that device. Calling it again on the same device returns the same tria
 the same end date, so it's safe to call on every launch until the trial ends.
 
 If the Product has no trial, you get `403 trial_unavailable`. Once the trial is over,
-activation returns `403 license_expired`.
+activation returns `403 license_expired`. The app can then offer a
+[discount by email](optional-features.md#trial-discount).
 
 A trial is keyed on `hardware_id`, so a reinstall that loses that id would get a new trial.
 To stop that, also send `machine_id`: a SHA-256 of the operating system's machine id, salted
